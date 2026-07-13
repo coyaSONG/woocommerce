@@ -2391,6 +2391,41 @@ class WC_AJAX {
 			$new_position = $next_position;
 		}
 
+		// Further direction: extract DB-version-aware ordering into a dedicated class.
+		// For re-indexing: fetch IDs in sorted order page-by-page (~1 000 per batch via LIMIT/OFFSET),
+		// then UPDATE each batch using a subquery on those IDs — holding row locks for milliseconds
+		// per batch rather than for the full catalog. ROW_NUMBER() assigns the relative position within
+		// the batch; the %d offset (batch_index × batch_size) converts it to an absolute menu_order.
+		// For range shifts, a pure-SQL UPDATE … JOIN is viable when woocommerce_after_single_product_ordering
+		// has no hooks; otherwise PHP iteration is required to fire per-product callbacks.
+		//
+		// 1. Per batch, fetch ordered IDs (MySQL 8.0+ / MariaDB 10.2+, 16MB for 500K product IDs):
+		// SELECT ID FROM {posts} WHERE post_type = 'product' ORDER BY menu_order ASC, post_title ASC
+		//
+		// 2. Update the batch (%d offset = batch_index × batch_size):
+		// WITH ranked AS (
+		//     SELECT ID, ROW_NUMBER() OVER (ORDER BY menu_order ASC, post_title ASC) AS new_order
+		//     FROM {posts} WHERE post_type = 'product' AND ID IN ( %d /* … */ )
+		// )
+		// UPDATE {posts} p
+		// INNER JOIN ranked ON p.ID = ranked.ID
+		// SET p.menu_order = %d + ranked.new_order;
+		//
+
+		$needs_initial_indexing = $new_position === $sorting_position || 0 === $new_position;
+		$group_to_reindex       = $needs_initial_indexing
+			? array_keys( wp_list_pluck(
+				$wpdb->get_results(
+					$wpdb->prepare(
+						"SELECT ID, menu_order FROM {$wpdb->posts} WHERE post_type = 'product' AND menu_order = %d ORDER BY post_title ASC",
+						$new_position
+					)
+				),
+				'menu_order',
+				'ID'
+			) )
+			: array();
+
 		// Performance note: pre-fetch range IDs — no index on menu_order, but re-injecting PKs keeps all follow-up queries instant.
 		$range_positions    = wp_list_pluck(
 			$wpdb->get_results(
