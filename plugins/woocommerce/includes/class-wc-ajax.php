@@ -2463,6 +2463,9 @@ class WC_AJAX {
 			'menu_order',
 			'ID'
 		);
+		// Cache invalidation: menu_order lives in the 'posts' object-cache group only (no meta, no terms,
+		// no 'products' type-cache). clean_post_cache() is over-broad; the surgical alternative is:
+		// wp_cache_delete_multiple( array_keys( $updated_positions ), 'posts' ) + wp_cache_set_posts_last_changed().
 		foreach ( $updated_positions as $id => $position ) {
 			clean_post_cache( $id );
 			/**
