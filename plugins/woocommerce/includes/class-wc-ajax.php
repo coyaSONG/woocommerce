@@ -2350,6 +2350,7 @@ class WC_AJAX {
 			wp_die( -1 );
 		}
 
+		$per_page    = (int) max( get_user_option( 'edit_product_per_page' ), get_option( 'posts_per_page', 20 ) );
 		$sorting_id  = absint( $_POST['id'] );
 		$previous_id = absint( $_POST['previd'] ?? 0 );
 		$next_id     = absint( $_POST['nextid'] ?? 0 );
