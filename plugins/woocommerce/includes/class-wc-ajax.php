@@ -2338,8 +2338,6 @@ class WC_AJAX {
 	/**
 	 * Ajax request handling for product ordering.
 	 *
-	 * Based on Simple Page Ordering by 10up (https://wordpress.org/plugins/simple-page-ordering/).
-	 *
 	 * @return void
 	 */
 	public static function product_ordering() {
