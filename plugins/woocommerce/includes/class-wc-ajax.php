@@ -2369,6 +2369,8 @@ class WC_AJAX {
 				 */
 				do_action( 'woocommerce_after_single_product_ordering', $id, $position );
 			}
+		}
+		if ( ! empty( $modifications->moved ) || ! empty( $modifications->reindexed ) ) {
 			WC_Post_Data::delete_product_query_transients();
 		}
 		unset( $modifications->reindexed );
