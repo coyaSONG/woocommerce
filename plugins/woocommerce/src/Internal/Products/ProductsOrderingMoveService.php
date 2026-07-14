@@ -62,7 +62,7 @@ final class ProductsOrderingMoveService {
 		}
 
 		// Deduct the moved related modification from re-indexing for deterministic change detection in outside workflow.
-		$result['moved'] = $this->apply( $map );
+		$result['moved'] = $this->apply( $map, $result['reindexed'] );
 		foreach ( $result['moved'] as $id => $position ) {
 			unset( $result['reindexed'][ $id ] );
 		}
@@ -74,26 +74,15 @@ final class ProductsOrderingMoveService {
 	 * Applies a bulk range shift and a targeted position update to the database, then returns the updated positions of all affected products.
 	 *
 	 * @phpstan-param object{ product_id:int, old_position:int, new_position:int, range_from:int, range_to:int, range_delta:int } $map Map with the move route.
-	 * @param object $map Map with the move route.
+	 * @param object         $map       Map with the move route.
+	 * @param array<int,int> $reindexed Reindexed positions map.
 	 * @return array<int,int>
 	 */
-	private function apply( object $map ): array {
+	private function apply( object $map, array $reindexed ): array {
 		global $wpdb;
 
-		// Performance note: pre-fetch range IDs — no index on menu_order, but re-injecting PKs keeps all follow-up queries instant.
-		$range_positions    = array_column(
-			$wpdb->get_results(
-				$wpdb->prepare(
-					"SELECT ID, menu_order FROM {$wpdb->posts} WHERE post_type = 'product' AND menu_order BETWEEN %d AND %d",
-					$map->range_from,
-					$map->range_to
-				)
-			),
-			'menu_order',
-			'ID'
-		);
-		$range_ids          = array_merge( array( $map->product_id ), array_keys( $range_positions ) );
-		$range_placeholders = implode( ',', array_fill( 0, count( $range_ids ), '%d' ) );
+		$range_ids          = array_merge( array( $map->product_id ), $this->compose_range_ids( $map, $reindexed ) );
+		$range_placeholders = implode( ', ', array_fill( 0, count( $range_ids ), '%d' ) );
 
 		// Shift positions in bulk and followup with targeted update for the re-positioned product; update by PK is nearly instant.
 		$wpdb->query(
@@ -186,5 +175,32 @@ final class ProductsOrderingMoveService {
 			'menu_order',
 			'ID'
 		);
+	}
+
+	/**
+	 * Returns IDs of products whose position falls within the move range.
+	 * When a complete reindexed map is available, derives IDs from it to avoid a DB round-trip.
+	 *
+	 * @phpstan-param object{ product_id:int, old_position:int, new_position:int, range_from:int, range_to:int, range_delta:int } $map
+	 * @param object         $map       Move map.
+	 * @param array<int,int> $reindexed Reindexed positions map, keyed by product ID.
+	 * @return int[]
+	 */
+	private function compose_range_ids( object $map, array $reindexed ): array {
+		global $wpdb;
+
+		// Performance note: when a prior reindex is available, derive range IDs from it — avoids a DB round-trip.
+		$range_positions = array_keys( array_filter( $reindexed, static fn( $position ) => $position >= $map->range_from && $position <= $map->range_to ) );
+		if ( count( $range_positions ) !== ( $map->range_to - $map->range_from + 1 ) ) {
+			$range_positions = $wpdb->get_col(
+				$wpdb->prepare(
+					"SELECT ID FROM {$wpdb->posts} WHERE post_type = 'product' AND menu_order BETWEEN %d AND %d",
+					$map->range_from,
+					$map->range_to
+				)
+			);
+		}
+
+		return $range_positions;
 	}
 }
