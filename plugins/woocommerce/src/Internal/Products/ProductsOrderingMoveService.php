@@ -54,7 +54,7 @@ final class ProductsOrderingMoveService {
 		$map              = $this->compose_move_map( $previous_id, $product_id, $next_id, $anchor_positions );
 		$needs_reindexing = $map->old_position === $map->new_position || ! $map->new_position || ! $map->old_position;
 		if ( $needs_reindexing ) {
-			// Re-indexing is required when: the product is unindexed, the target position is unindexed, or a position collision is detected.
+			// Re-indexing is required when: a position collision is detected or moving between groups one of which is unindexed.
 			$result['reindexed'] = $this->reindex_service->reindex_products();
 
 			$anchor_positions = $this->compose_anchor_positions( $previous_id, $product_id, $next_id );
