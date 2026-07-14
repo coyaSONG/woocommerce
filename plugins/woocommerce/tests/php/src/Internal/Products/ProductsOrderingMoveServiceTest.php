@@ -193,7 +193,7 @@ final class ProductsOrderingMoveServiceTest extends WC_Unit_Test_Case {
 	}
 
 	/**
-	 * @testdox move() triggers a full reindex when moving an unindexed product to the first position.
+	 * @testdox move() does nothing when moving an unindexed product to the first position and it already sorts first.
 	 */
 	public function test_move_unindexed_to_first_position(): void {
 		$alpha_id = $this->create_product( 'Alpha', 1 );
@@ -203,14 +203,7 @@ final class ProductsOrderingMoveServiceTest extends WC_Unit_Test_Case {
 
 		$result = $this->sut->move( 0, $gamma_id, $alpha_id );
 
-		$this->assertSame(
-			array(
-				$gamma_id => 1,
-				$alpha_id => 2,
-				$beta_id  => 3,
-			),
-			$result->reindexed
-		);
+		$this->assertSame( array(), $result->reindexed );
 		$this->assertSame( array(), $result->moved );
 
 		array_walk( $products, static fn( $id ) => wc_get_product( $id )->delete( true ) );
