@@ -2372,8 +2372,8 @@ class WC_AJAX {
 		}
 		if ( ! empty( $modifications->moved ) || ! empty( $modifications->reindexed ) ) {
 			WC_Post_Data::delete_product_query_transients();
+			unset( $modifications->reindexed );
 		}
-		unset( $modifications->reindexed );
 
 		// Performance note: hook below loads all products — no covering index on menu_order, degrades with catalog size; avoid hooking it on large catalogs.
 		if ( has_action( 'woocommerce_after_product_ordering' ) ) {
