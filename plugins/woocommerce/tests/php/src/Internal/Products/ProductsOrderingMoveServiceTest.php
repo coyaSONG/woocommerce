@@ -193,6 +193,23 @@ final class ProductsOrderingMoveServiceTest extends WC_Unit_Test_Case {
 	}
 
 	/**
+	 * @testdox move() triggers a full reindex when moving an unindexed product into an already indexed group.
+	 */
+	public function test_move_from_unindexed_into_indexed_group(): void {
+		$alpha_id = $this->create_product( 'Alpha', 1 );
+		$beta_id  = $this->create_product( 'Beta',  2 );
+		$gamma_id = $this->create_product( 'Gamma', 0 );
+		$products = array( $alpha_id, $beta_id, $gamma_id );
+
+		$result = $this->sut->move( $alpha_id, $gamma_id, $beta_id );
+
+		$this->assertSame( array( $beta_id => 3 ), $result->reindexed );
+		$this->assertSame( array( $alpha_id => 1, $gamma_id => 2 ), $result->moved );
+
+		array_walk( $products, static fn( $id ) => wc_get_product( $id )->delete( true ) );
+	}
+
+	/**
 	 * @testdox move() does not reindex and leaves unindexed products untouched when the move stays within the indexed group.
 	 */
 	public function test_move_within_indexed_group_with_unindexed_present(): void {
