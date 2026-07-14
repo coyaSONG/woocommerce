@@ -1,0 +1,131 @@
+<?php declare( strict_types=1 );
+
+namespace Automattic\WooCommerce\Internal\Products;
+
+final class ProductsOrderingMoveService {
+	public function move( int $previous_id, int $product_id, int $next_id ): array {
+		$anchor_positions = $this->fetch_anchor_position( $previous_id, $product_id, $next_id );
+		$has_moved        = array_keys( $anchor_positions ) !== array_values( array_filter( array( $previous_id, $product_id, $next_id ) ) );
+		if ( ! $has_moved ) {
+			return array();
+		}
+
+		$details          = $this->calculate_modification_range( $previous_id, $product_id, $next_id, $anchor_positions );
+		$needs_reindexing = $details->old_position === $details->new_position || 0 === $details->new_position;
+		if ( $needs_reindexing ) {
+			// When product has been moved into un-indexed group or encounter the position conflict, re-indexing is required.
+			$indexed          = wc_get_container()->get( ProductsOrderingReindexService::class )->reindex();
+			$anchor_positions = $this->fetch_anchor_position( $previous_id, $product_id, $next_id );
+			$details          = $this->calculate_modification_range( $previous_id, $product_id, $next_id, $anchor_positions );
+		}
+
+		return $this->do_move( $details);
+	}
+
+	/**
+	 * @param object{ product_id:int, old_position:int, new_position:int, range_from:int, range_to:int, range_delta:int } $details
+	 * @return array<int,int>
+	 */
+	private function do_move( object $details ): array {
+		global $wpdb;
+
+		// Performance note: pre-fetch range IDs — no index on menu_order, but re-injecting PKs keeps all follow-up queries instant.
+		$range_positions    = array_column(
+			$wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT ID, menu_order FROM {$wpdb->posts} WHERE post_type = 'product' AND menu_order BETWEEN %d AND %d",
+					$details->range_from,
+					$details->range_to
+				)
+			),
+			'menu_order',
+			'ID'
+		);
+		$range_ids          = array_merge( array( $details->product_id ), array_keys( $range_positions ) );
+		$range_placeholders = implode( ',', array_fill( 0, count( $range_ids ), '%d' ) );
+
+		// Shift positions in bulk and followup with targeted update for the re-positioned product; update by PK is nearly instant.
+		$wpdb->query(
+		// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+			$wpdb->prepare(
+				"UPDATE {$wpdb->posts} SET menu_order = menu_order + %d WHERE ID IN ( {$range_placeholders} )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$details->range_delta,
+				...$range_ids
+			)
+		);
+		$wpdb->update( $wpdb->posts, array( 'menu_order' => $details->new_position ), array( 'ID' => $details->product_id ) );
+
+		// Fetch updated positions for cache invalidation, hooks, and response; fetch by PK is nearly instant.
+		$updated_positions = array_column(
+			$wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT ID, menu_order FROM {$wpdb->posts} WHERE ID IN ( {$range_placeholders} ) ORDER BY menu_order ASC, post_title ASC", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+					$range_ids
+				)
+			),
+			'menu_order',
+			'ID'
+		);
+
+		wp_cache_delete_multiple( array_keys( $updated_positions ), 'posts' );
+		wp_cache_set_posts_last_changed();
+
+		return $updated_positions;
+	}
+
+	/**
+	 * Populates a data structure with product position change details.
+	 *
+	 * @param int   $previous_id
+	 * @param int   $product_id
+	 * @param int   $next_id
+	 * @param array $anchor_positions
+	 *
+	 * @return object{ product_id:int, old_position:int, new_position:int, range_from:int, range_to:int, range_delta:int }
+	 */
+	private function calculate_modification_range( int $previous_id, int $product_id, int $next_id, array $anchor_positions ): object {
+		$previous_position = (int) ( $anchor_positions[ $previous_id ] ?? 0 );
+		$product_position  = (int) ( $anchor_positions[ $product_id ] ?? 0 );
+		$next_position     = (int) ( $anchor_positions[ $next_id ] ?? 0 );
+
+		if ( $previous_position > $product_position ) {
+			// Moving forward: products between current and new position shift down.
+			$range_from   = $product_position + 1;
+			$range_to     = $previous_position;
+			$range_delta  = -1;
+			$new_position = $previous_position;
+		} else {
+			// Moving backward: products between new and current position shift up.
+			$range_from   = $next_position;
+			$range_to     = $product_position - 1;
+			$range_delta  = +1;
+			$new_position = $next_position;
+		}
+
+		return (object) array(
+			'product_id'   => $product_id,
+			'old_position' => $product_position,
+			'new_position' => $new_position,
+			'range_from'   => $range_from,
+			'range_to'     => $range_to,
+			'range_delta'  => $range_delta,
+		);
+	}
+
+	private function fetch_anchor_position( int $previous_id, int $product_id, int $next_id ): array {
+		global $wpdb;
+
+		return array_column(
+			$wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT ID, menu_order FROM {$wpdb->posts} WHERE ID IN (%d, %d, %d) ORDER BY menu_order ASC",
+					$previous_id,
+					$product_id,
+					$next_id
+				)
+			),
+			'menu_order',
+			'ID'
+		);
+	}
+}
