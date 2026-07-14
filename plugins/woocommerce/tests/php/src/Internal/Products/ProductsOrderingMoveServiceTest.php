@@ -111,7 +111,6 @@ final class ProductsOrderingMoveServiceTest extends WC_Unit_Test_Case {
 	 * @testdox move() triggers a full reindex when the target position is adjacent to an unindexed product.
 	 */
 	public function test_move_from_indexed_into_unindexed_group(): void {
-		// Unindexed products created first so their IDs are lower, giving predictable PK-order tie-breaking.
 		$delta_id = $this->create_product( 'Delta', 0 );
 		$gamma_id = $this->create_product( 'Gamma', 0 );
 		$alpha_id = $this->create_product( 'Alpha', 1 );
@@ -122,6 +121,40 @@ final class ProductsOrderingMoveServiceTest extends WC_Unit_Test_Case {
 
 		$this->assertSame( array( $delta_id => 1 ), $result->reindexed );
 		$this->assertSame( array( $beta_id => 2, $gamma_id => 3, $alpha_id => 4 ), $result->moved );
+
+		array_walk( $products, static fn( $id ) => wc_get_product( $id )->delete( true ) );
+	}
+
+	/**
+	 * @testdox move() triggers a reindex when two products share the same position (collision) and then applies the move.
+	 */
+	public function test_move_triggers_reindex_on_position_collision(): void {
+		$delta_id = $this->create_product( 'Delta', 1 );
+		$beta_id  = $this->create_product( 'Beta',  2 );
+		$gamma_id = $this->create_product( 'Gamma', 2 );
+		$products = array( $delta_id, $beta_id, $gamma_id );
+
+		$result = $this->sut->move( $delta_id, $gamma_id, $beta_id );
+
+		$this->assertSame( array( $delta_id => 1 ), $result->reindexed );
+		$this->assertSame( array( $gamma_id => 2, $beta_id => 3 ), $result->moved );
+
+		array_walk( $products, static fn( $id ) => wc_get_product( $id )->delete( true ) );
+	}
+
+	/**
+	 * @testdox move() triggers a reindex but skips the move when the product is already in the correct position after reindexing.
+	 */
+	public function test_move_skips_apply_when_in_place_after_reindex(): void {
+		$gamma_id = $this->create_product( 'Gamma', 0 );
+		$beta_id  = $this->create_product( 'Beta',  0 );
+		$alpha_id = $this->create_product( 'Alpha', 0 );
+		$products = array( $gamma_id, $beta_id, $alpha_id );
+
+		$result = $this->sut->move( $alpha_id, $beta_id, $gamma_id );
+
+		$this->assertSame( array( $alpha_id => 1, $beta_id => 2, $gamma_id => 3 ), $result->reindexed );
+		$this->assertSame( array(), $result->moved );
 
 		array_walk( $products, static fn( $id ) => wc_get_product( $id )->delete( true ) );
 	}
