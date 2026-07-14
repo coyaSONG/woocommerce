@@ -38,8 +38,9 @@ final class ProductsOrderingReindexService {
 
 			$batch_branches = implode( ' ', $batch_branches );
 			$in_values      = implode( ', ', $batch_ids );
-			$updated        = (bool) $wpdb->query( "UPDATE {$wpdb->posts} SET menu_order = CASE ID {$batch_branches} END WHERE ID IN ( {$in_values} )" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			if ( $updated ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$updated = $wpdb->query( "UPDATE {$wpdb->posts} SET menu_order = CASE ID {$batch_branches} END WHERE ID IN ( {$in_values} )" );
+			if ( $updated > 0 ) {
 				// Update the result entries only if update is confirmed.
 				foreach ( $batch_positions as $id => $position ) {
 					$result[ $id ] = $position;

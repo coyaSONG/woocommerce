@@ -44,7 +44,7 @@ final class ProductsOrderingReindexServiceTest extends WC_Unit_Test_Case {
 
 		$result = $this->sut->reindex_products( 2 );
 
-		$this->assertCount( count( $products ), $result );
+		$this->assertCount( count( $expected_order ), $result );
 		foreach ( $expected_order as $index => $name ) {
 			$this->assertSame(
 				$index + 1,
@@ -97,7 +97,7 @@ final class ProductsOrderingReindexServiceTest extends WC_Unit_Test_Case {
 						'menu_order' => 3,
 					),
 				),
-				'expected_order' => array( 'First', 'Second', 'Third' ),
+				'expected_order' => array(), // Nothing changes — result must be empty.
 			),
 			'sparse positions compacted'         => array(
 				'products'       => array(

@@ -28,6 +28,10 @@ final class ProductsOrderingMoveService {
 	 * Moves a product to the position between $previous_id and $next_id, triggering a full reindex first if positions are
 	 * uninitialized or colliding. Indexed positions start at 1; menu_order = 0 is the sentinel for an unindexed product.
 	 *
+	 * Designed for an HVM with 500K+ products catalog operating in a clustered environment. To satisfy this setup:
+	 * - if on-the-spot re-indexing is triggered: see design notes in \Automattic\WooCommerce\Internal\Products\ProductsOrderingReindexService::reindex_products
+	 * - otherwise, the move takes 5 SQLs for any catalog size (4 of them PK-driven, hence nearly instant; operating on the targeted range of positions)
+	 *
 	 * @since 11.1.0
 	 *
 	 * @param int $previous_id ID of the product immediately before the target position, or 0 when moving to the start.
