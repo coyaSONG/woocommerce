@@ -2349,9 +2349,9 @@ class WC_AJAX {
 			wp_die( -1 );
 		}
 
-		$previous_id   = absint( $_POST['previd'] ?? 0 );
-		$product_id    = absint( $_POST['id'] );
-		$next_id       = absint( $_POST['nextid'] ?? 0 );
+		$previous_id = absint( $_POST['previd'] ?? 0 );
+		$product_id  = absint( $_POST['id'] );
+		$next_id     = absint( $_POST['nextid'] ?? 0 );
 
 		$modifications = wc_get_container()->get( ProductsOrderingMoveService::class )->move( $previous_id, $product_id, $next_id );
 		if ( ! empty( $modifications->moved ) || ! empty( $modifications->reindexed ) ) {
