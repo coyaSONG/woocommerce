@@ -47,7 +47,7 @@ final class ProductsOrderingMoveService {
 	/**
 	 * Applies a bulk range shift and a targeted position update to the database, then returns the updated positions of all affected products.
 	 *
-	 * @param object{ product_id:int, old_position:int, new_position:int, range_from:int, range_to:int, range_delta:int } $move_specification Value object describing the product, its old and new positions, and the range of products to shift.
+	 * @param object{ product_id:int, old_position:int, new_position:int, range_from:int, range_to:int, range_delta:int } $move_specification Specification object.
 	 * @return array<int,int>
 	 */
 	private function do_move( object $move_specification ): array {
@@ -100,9 +100,9 @@ final class ProductsOrderingMoveService {
 	/**
 	 * Computes the target position and the range of products that must shift to accommodate the move.
 	 *
-	 * @param int          $previous_id       ID of the product immediately before the target position, or 0 when moving to the start.
-	 * @param int          $product_id        ID of the product being repositioned.
-	 * @param int          $next_id           ID of the product immediately after the target position, or 0 when moving to the end.
+	 * @param int            $previous_id      ID of the product immediately before the target position, or 0 when moving to the start.
+	 * @param int            $product_id       ID of the product being repositioned.
+	 * @param int            $next_id          ID of the product immediately after the target position, or 0 when moving to the end.
 	 * @param array<int,int> $anchor_positions Map of product ID → current menu_order for the three anchor products.
 	 *
 	 * @return object{ product_id:int, old_position:int, new_position:int, range_from:int, range_to:int, range_delta:int }
