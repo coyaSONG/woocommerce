@@ -4,9 +4,12 @@ namespace Automattic\WooCommerce\Internal\Products;
 
 final class ProductsOrderingMoveService {
 	/**
-	 * @param int $previous_id
-	 * @param int $product_id
-	 * @param int $next_id
+	 * Moves a product to the position between $previous_id and $next_id, triggering a full reindex first if positions are
+	 * uninitialized or colliding. Indexed positions start at 1; menu_order = 0 is the sentinel for an unindexed product.
+	 *
+	 * @param int $previous_id ID of the product immediately before the target position, or 0 when moving to the start.
+	 * @param int $product_id  ID of the product being repositioned.
+	 * @param int $next_id     ID of the product immediately after the target position, or 0 when moving to the end.
 	 * @return object{ moved:array<int,int>,reindexed:array<int,int> }
 	 */
 	public function move( int $previous_id, int $product_id, int $next_id ): object {
@@ -42,7 +45,9 @@ final class ProductsOrderingMoveService {
 	}
 
 	/**
-	 * @param object{ product_id:int, old_position:int, new_position:int, range_from:int, range_to:int, range_delta:int } $move_specification
+	 * Applies a bulk range shift and a targeted position update to the database, then returns the updated positions of all affected products.
+	 *
+	 * @param object{ product_id:int, old_position:int, new_position:int, range_from:int, range_to:int, range_delta:int } $move_specification Value object describing the product, its old and new positions, and the range of products to shift.
 	 * @return array<int,int>
 	 */
 	private function do_move( object $move_specification ): array {
@@ -93,12 +98,12 @@ final class ProductsOrderingMoveService {
 	}
 
 	/**
-	 * Populates a data structure with product position change details.
+	 * Computes the target position and the range of products that must shift to accommodate the move.
 	 *
-	 * @param int   $previous_id
-	 * @param int   $product_id
-	 * @param int   $next_id
-	 * @param array $anchor_positions
+	 * @param int          $previous_id       ID of the product immediately before the target position, or 0 when moving to the start.
+	 * @param int          $product_id        ID of the product being repositioned.
+	 * @param int          $next_id           ID of the product immediately after the target position, or 0 when moving to the end.
+	 * @param array<int,int> $anchor_positions Map of product ID → current menu_order for the three anchor products.
 	 *
 	 * @return object{ product_id:int, old_position:int, new_position:int, range_from:int, range_to:int, range_delta:int }
 	 */
@@ -131,6 +136,14 @@ final class ProductsOrderingMoveService {
 		);
 	}
 
+	/**
+	 * Fetches the current menu_order for the three anchor products in a single PK-based query.
+	 *
+	 * @param int $previous_id ID of the product immediately before the target position, or 0 when moving to the start.
+	 * @param int $product_id  ID of the product being repositioned.
+	 * @param int $next_id     ID of the product immediately after the target position, or 0 when moving to the end.
+	 * @return array<int,int>
+	 */
 	private function fetch_anchor_position( int $previous_id, int $product_id, int $next_id ): array {
 		global $wpdb;
 
