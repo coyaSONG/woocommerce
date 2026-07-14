@@ -16,6 +16,7 @@ use Automattic\WooCommerce\Internal\Orders\CouponsController;
 use Automattic\WooCommerce\Internal\Orders\TaxesController;
 use Automattic\WooCommerce\Internal\Orders\OrderNoteGroup;
 use Automattic\WooCommerce\Internal\Admin\Orders\MetaBoxes\CustomMetaBox;
+use Automattic\WooCommerce\Internal\Products\ProductsOrderingMoveService;
 use Automattic\WooCommerce\Internal\Utilities\Users;
 use Automattic\WooCommerce\Proxies\LegacyProxy;
 use Automattic\WooCommerce\Utilities\ArrayUtil;
@@ -2350,141 +2351,32 @@ class WC_AJAX {
 			wp_die( -1 );
 		}
 
-		$per_page    = (int) max( get_user_option( 'edit_product_per_page' ), get_option( 'posts_per_page', 20 ) );
-		$sorting_id  = absint( $_POST['id'] );
-		$previous_id = absint( $_POST['previd'] ?? 0 );
-		$next_id     = absint( $_POST['nextid'] ?? 0 );
+		$previous_id   = absint( $_POST['previd'] ?? 0 );
+		$product_id    = absint( $_POST['id'] );
+		$next_id       = absint( $_POST['nextid'] ?? 0 );
+		$modifications = wc_get_container()->get( ProductsOrderingMoveService::class )->move( $previous_id, $product_id, $next_id );
 
-		// Performance note: fetch positions of the three anchor points; fetch by PK is nearly instant.
-		$anchor_positions  = wp_list_pluck(
-			$wpdb->get_results(
-				$wpdb->prepare(
-					"SELECT ID, menu_order FROM {$wpdb->posts} WHERE ID IN (%d, %d, %d) ORDER BY menu_order ASC",
-					$sorting_id,
-					$previous_id,
-					$next_id
-				)
-			),
-			'menu_order',
-			'ID'
-		);
-		$sorting_position  = (int) ( $anchor_positions[ $sorting_id ] ?? 0 );
-		$previous_position = (int) ( $anchor_positions[ $previous_id ] ?? 0 );
-		$next_position     = (int) ( $anchor_positions[ $next_id ] ?? 0 );
-
-		// Bail out early if no positioning adjustments are necessary.
-		if ( array_keys( $anchor_positions ) === array_values( array_filter( array( $previous_id, $sorting_id, $next_id ) ) ) ) {
-			wp_send_json( array() );
+		foreach ( array( $modifications->moved, $modifications->reindexed ) as $affected ) {
+			foreach ( $affected as $id => $position ) {
+				/**
+				 * When a single product has gotten its ordering updated.
+				 *
+				 * @param int $id       The product ID.
+				 * @param int $position The new sort position.
+				 *
+				 * @since 11.1.0 fires for updated entries only; see woocommerce_after_product_ordering for all positions.
+				 * @since 3.1.0
+				 */
+				do_action( 'woocommerce_after_single_product_ordering', $id, $position );
+			}
+			WC_Post_Data::delete_product_query_transients();
 		}
-
-		// Identify the affected range which needs to be updated.
-		if ( $previous_position > $sorting_position ) {
-			// Moving forward: products between current and new position shift down.
-			$range_from   = $sorting_position + 1;
-			$range_to     = $previous_position;
-			$range_delta  = -1;
-			$new_position = $previous_position;
-		} else {
-			// Moving backward: products between new and current position shift up.
-			$range_from   = $next_position;
-			$range_to     = $sorting_position - 1;
-			$range_delta  = +1;
-			$new_position = $next_position;
-		}
-
-		// Further direction: extract DB-version-aware ordering into a dedicated class.
-		// For re-indexing: fetch IDs in sorted order page-by-page (~1 000 per batch via LIMIT/OFFSET),
-		// then UPDATE each batch using a subquery on those IDs — holding row locks for milliseconds
-		// per batch rather than for the full catalog. ROW_NUMBER() assigns the relative position within
-		// the batch; the %d offset (batch_index × batch_size) converts it to an absolute menu_order.
-		// For range shifts, a pure-SQL UPDATE … JOIN is viable when woocommerce_after_single_product_ordering
-		// has no hooks; otherwise PHP iteration is required to fire per-product callbacks.
-		//
-		// 1. Per batch, fetch ordered IDs (MySQL 8.0+ / MariaDB 10.2+, 16MB for 500K product IDs):
-		// SELECT ID FROM {posts} WHERE post_type = 'product' ORDER BY menu_order ASC, post_title ASC
-		//
-		// 2. Update the batch (%d offset = batch_index × batch_size):
-		// WITH ranked AS (
-		//     SELECT ID, ROW_NUMBER() OVER (ORDER BY menu_order ASC, post_title ASC) AS new_order
-		//     FROM {posts} WHERE post_type = 'product' AND ID IN ( %d /* … */ )
-		// )
-		// UPDATE {posts} p
-		// INNER JOIN ranked ON p.ID = ranked.ID
-		// SET p.menu_order = %d + ranked.new_order;
-		//
-
-		$needs_initial_indexing = $new_position === $sorting_position || 0 === $new_position;
-		$group_to_reindex       = $needs_initial_indexing
-			? array_keys( wp_list_pluck(
-				$wpdb->get_results(
-					$wpdb->prepare(
-						"SELECT ID, menu_order FROM {$wpdb->posts} WHERE post_type = 'product' AND menu_order = %d ORDER BY post_title ASC",
-						$new_position
-					)
-				),
-				'menu_order',
-				'ID'
-			) )
-			: array();
-
-		// Performance note: pre-fetch range IDs — no index on menu_order, but re-injecting PKs keeps all follow-up queries instant.
-		$range_positions    = wp_list_pluck(
-			$wpdb->get_results(
-				$wpdb->prepare(
-					"SELECT ID, menu_order FROM {$wpdb->posts} WHERE post_type = 'product' AND menu_order BETWEEN %d AND %d",
-					$range_from,
-					$range_to
-				)
-			),
-			'menu_order',
-			'ID'
-		);
-		$range_ids          = array_merge( array( $sorting_id ), array_keys( $range_positions ) );
-		$range_placeholders = implode( ',', array_fill( 0, count( $range_ids ), '%d' ) );
-
-		// Shift positions in bulk and followup with targeted update for the re-positioned product; update by PK is nearly instant.
-		$wpdb->query(
-			// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
-			$wpdb->prepare(
-				"UPDATE {$wpdb->posts} SET menu_order = menu_order + %d WHERE ID IN ( {$range_placeholders} )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-				$range_delta,
-				...$range_ids
-			)
-		);
-		$wpdb->update( $wpdb->posts, array( 'menu_order' => $new_position ), array( 'ID' => $sorting_id ) );
-
-		// Fetch updated positions for cache invalidation, hooks, and response; fetch by PK is nearly instant.
-		$updated_positions = wp_list_pluck(
-			$wpdb->get_results(
-				$wpdb->prepare(
-					"SELECT ID, menu_order FROM {$wpdb->posts} WHERE ID IN ( {$range_placeholders} ) ORDER BY menu_order ASC, post_title ASC", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-					$range_ids
-				)
-			),
-			'menu_order',
-			'ID'
-		);
-		// Cache invalidation: menu_order lives in the 'posts' object-cache group only (no meta, no terms,
-		// no 'products' type-cache). clean_post_cache() is over-broad; the surgical alternative is:
-		// wp_cache_delete_multiple( array_keys( $updated_positions ), 'posts' ) + wp_cache_set_posts_last_changed().
-		foreach ( $updated_positions as $id => $position ) {
-			clean_post_cache( $id );
-			/**
-			 * When a single product has gotten its ordering updated.
-			 *
-			 * @param int $id       The product ID.
-			 * @param int $position The new sort position.
-			 *
-			 * @since 11.1.0 fires for updated entries only; see woocommerce_after_product_ordering for all positions.
-			 * @since 3.1.0
-			 */
-			do_action( 'woocommerce_after_single_product_ordering', $id, $position );
-		}
-		WC_Post_Data::delete_product_query_transients();
+		unset( $modifications->reindexed );
 
 		// Performance note: hook below loads all products — no covering index on menu_order, degrades with catalog size; avoid hooking it on large catalogs.
 		if ( has_action( 'woocommerce_after_product_ordering' ) ) {
-			$all_positions = wp_list_pluck(
+			$all_positions = array_column(
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 				$wpdb->get_results( "SELECT ID, menu_order FROM {$wpdb->posts} WHERE post_type = 'product' ORDER BY menu_order ASC, post_title ASC" ),
 				'menu_order',
 				'ID'
@@ -2492,15 +2384,15 @@ class WC_AJAX {
 			/**
 			 * When products ordering update completed.
 			 *
-			 * @param int            $sorting_id    The product ID that was repositioned.
+			 * @param int            $product_id    The product ID that was repositioned.
 			 * @param array<int,int> $all_positions All product sort positions (product ID → actual menu_order value).
 			 *
 			 * @since 3.1.0
 			 */
-			do_action( 'woocommerce_after_product_ordering', $sorting_id, $all_positions );
+			do_action( 'woocommerce_after_product_ordering', $product_id, $all_positions );
 		}
 
-		wp_send_json( $updated_positions );
+		wp_send_json( $modifications->moved );
 	}
 
 	/**

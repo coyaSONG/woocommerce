@@ -32,7 +32,11 @@ final class ProductsOrderingMoveService {
 			}
 		}
 
+		// Deduct the moved related modification from re-indexing for deterministic change detection in outside workflow.
 		$result['moved'] = $this->do_move( $move_specification);
+		foreach ( $result['moved'] as $id => $position ) {
+			unset( $result['reindexed'][ $id ] );
+		}
 
 		return (object) $result;
 	}
