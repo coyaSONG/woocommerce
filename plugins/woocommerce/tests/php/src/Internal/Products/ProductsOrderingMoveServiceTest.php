@@ -111,8 +111,6 @@ final class ProductsOrderingMoveServiceTest extends WC_Unit_Test_Case {
 	 * @testdox move() triggers a full reindex when the target position is adjacent to an unindexed product.
 	 */
 	public function test_move_from_indexed_into_unindexed_group(): void {
-		global $wpdb;
-
 		// Unindexed products created first so their IDs are lower, giving predictable PK-order tie-breaking.
 		$delta_id = $this->create_product( 'Delta', 0 );
 		$gamma_id = $this->create_product( 'Gamma', 0 );
@@ -122,15 +120,8 @@ final class ProductsOrderingMoveServiceTest extends WC_Unit_Test_Case {
 
 		$result = $this->sut->move( $delta_id, $beta_id, $gamma_id );
 
-		$this->assertNotEmpty( $result->reindexed, 'Reindex should fire when the target position is adjacent to menu_order = 0.' );
-
-		$beta_order  = (int) $wpdb->get_var( $wpdb->prepare( "SELECT menu_order FROM {$wpdb->posts} WHERE ID = %d", $beta_id ) );
-		$delta_order = (int) $wpdb->get_var( $wpdb->prepare( "SELECT menu_order FROM {$wpdb->posts} WHERE ID = %d", $delta_id ) );
-		$gamma_order = (int) $wpdb->get_var( $wpdb->prepare( "SELECT menu_order FROM {$wpdb->posts} WHERE ID = %d", $gamma_id ) );
-
-		$this->assertGreaterThan( 0, $delta_order, 'All products must receive a positive sequential position.' );
-		$this->assertGreaterThan( $delta_order, $beta_order, 'Beta should sort after Delta.' );
-		$this->assertLessThan( $gamma_order, $beta_order, 'Beta should sort before Gamma.' );
+		$this->assertSame( array( $delta_id => 1 ), $result->reindexed );
+		$this->assertSame( array( $beta_id => 2, $gamma_id => 3, $alpha_id => 4 ), $result->moved );
 
 		array_walk( $products, fn( $id ) => wc_get_product( $id )->delete( true ) );
 	}
