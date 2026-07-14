@@ -2352,7 +2352,11 @@ class WC_AJAX {
 		$previous_id   = absint( $_POST['previd'] ?? 0 );
 		$product_id    = absint( $_POST['id'] );
 		$next_id       = absint( $_POST['nextid'] ?? 0 );
+
 		$modifications = wc_get_container()->get( ProductsOrderingMoveService::class )->move( $previous_id, $product_id, $next_id );
+		if ( ! empty( $modifications->moved ) || ! empty( $modifications->reindexed ) ) {
+			WC_Post_Data::delete_product_query_transients();
+		}
 
 		foreach ( array( $modifications->moved, $modifications->reindexed ) as $affected ) {
 			foreach ( $affected as $id => $position ) {
@@ -2368,10 +2372,7 @@ class WC_AJAX {
 				do_action( 'woocommerce_after_single_product_ordering', $id, $position );
 			}
 		}
-		if ( ! empty( $modifications->moved ) || ! empty( $modifications->reindexed ) ) {
-			WC_Post_Data::delete_product_query_transients();
-			unset( $modifications->reindexed );
-		}
+		unset( $modifications->reindexed );
 
 		// Performance note: hook below loads all products — no covering index on menu_order, degrades with catalog size; avoid hooking it on large catalogs.
 		if ( has_action( 'woocommerce_after_product_ordering' ) ) {

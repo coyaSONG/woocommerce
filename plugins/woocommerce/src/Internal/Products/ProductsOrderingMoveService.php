@@ -100,6 +100,10 @@ final class ProductsOrderingMoveService {
 		);
 		$wpdb->update( $wpdb->posts, array( 'menu_order' => $map->new_position ), array( 'ID' => $map->product_id ) );
 
+		// Performance note: clear only the posts cache — menu_order lives in wp_posts, not in meta or term caches.
+		wp_cache_delete_multiple( $range_ids, 'posts' );
+		wp_cache_set_posts_last_changed();
+
 		// Fetch updated positions for cache invalidation, hooks, and response; fetch by PK is nearly instant.
 		$updated_positions = array_column(
 			$wpdb->get_results(
@@ -111,9 +115,6 @@ final class ProductsOrderingMoveService {
 			'menu_order',
 			'ID'
 		);
-
-		wp_cache_delete_multiple( $range_ids, 'posts' );
-		wp_cache_set_posts_last_changed();
 
 		return array_map( 'intval', $updated_positions );
 	}

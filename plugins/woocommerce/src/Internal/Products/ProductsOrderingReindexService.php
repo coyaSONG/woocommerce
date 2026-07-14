@@ -41,13 +41,14 @@ final class ProductsOrderingReindexService {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			$updated = $wpdb->query( "UPDATE {$wpdb->posts} SET menu_order = CASE ID {$batch_branches} END WHERE ID IN ( {$in_values} )" );
 			if ( $updated > 0 ) {
+				// Performance note: clear only the posts cache — menu_order lives in wp_posts, not in meta or term caches.
+				wp_cache_delete_multiple( $batch_ids, 'posts' );
+				wp_cache_set_posts_last_changed();
+
 				// Update the result entries only if update is confirmed.
 				foreach ( $batch_positions as $id => $position ) {
 					$result[ $id ] = $position;
 				}
-				// Performance note: clear only the posts cache — menu_order lives in wp_posts, not in meta or term caches.
-				wp_cache_delete_multiple( $batch_ids, 'posts' );
-				wp_cache_set_posts_last_changed();
 			}
 		}
 
