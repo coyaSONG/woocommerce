@@ -190,8 +190,10 @@ final class ProductsOrderingMoveService {
 		global $wpdb;
 
 		// Performance note: when a prior reindex is available, derive range IDs from it — avoids a DB round-trip.
-		$range_ids = array_keys( array_filter( $reindexed, static fn( $position ) => $position >= $map->range_from && $position <= $map->range_to ) );
-		if ( count( $range_ids ) !== ( $map->range_to - $map->range_from + 1 ) ) {
+		$expected_count = $map->range_to - $map->range_from + 1;
+		$range_ids      = array_keys( array_filter( $reindexed, static fn( $position ) => $position >= $map->range_from && $position <= $map->range_to ) );
+		if ( count( $range_ids ) !== $expected_count ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$range_ids = $wpdb->get_col(
 				$wpdb->prepare(
 					"SELECT ID FROM {$wpdb->posts} WHERE post_type = 'product' AND menu_order BETWEEN %d AND %d",
