@@ -27,22 +27,28 @@ final class ProductsOrderingReindexService {
 		$result           = array();
 		$current_position = 1;
 		while ( ! empty( $product_ids ) ) {
-			$batch_ids      = array_splice( $product_ids, 0, $batch_size );
-			$batch_branches = array();
+			$batch_ids       = array_splice( $product_ids, 0, $batch_size );
+			$batch_positions = array();
+			$batch_branches  = array();
 			foreach ( $batch_ids as $id ) {
-				$result[ $id ]    = $current_position;
-				$batch_branches[] = sprintf( 'WHEN %d THEN %d', $id, $current_position++ );
+				$batch_positions[ $id ] = $current_position;
+				$batch_branches[]       = sprintf( 'WHEN %d THEN %d', $id, $current_position++ );
 			}
 
 			$batch_branches = implode( ' ', $batch_branches );
 			$in_values      = implode( ', ', $batch_ids );
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
-			$wpdb->query( "UPDATE {$wpdb->posts} SET menu_order = CASE ID {$batch_branches} END WHERE ID IN ( {$in_values} )" );
-
-			// Performance note: clear only the posts cache — menu_order lives in wp_posts, not in meta or term caches.
-			wp_cache_delete_multiple( $batch_ids, 'posts' );
+			$updated = (bool) $wpdb->query( "UPDATE {$wpdb->posts} SET menu_order = CASE ID {$batch_branches} END WHERE ID IN ( {$in_values} )" );
+			if ( $updated ) {
+				// Update the result entries only if update is confirmed.
+				foreach ( $batch_positions as $id => $position ) {
+					$result[ $id ] = $position;
+				}
+				// Performance note: clear only the posts cache — menu_order lives in wp_posts, not in meta or term caches.
+				wp_cache_delete_multiple( $batch_ids, 'posts' );
+				wp_cache_set_posts_last_changed();
+			}
 		}
-		wp_cache_set_posts_last_changed();
 
 		return $result;
 	}
