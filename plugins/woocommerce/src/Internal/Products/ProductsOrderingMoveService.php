@@ -20,7 +20,7 @@ final class ProductsOrderingMoveService {
 	 * @internal
 	 * @param ProductsOrderingReindexService $reindex_service Reindex service.
 	 */
-	public function init( ProductsOrderingReindexService $reindex_service ): void {
+	final public function init( ProductsOrderingReindexService $reindex_service ): void {
 		$this->reindex_service = $reindex_service;
 	}
 
