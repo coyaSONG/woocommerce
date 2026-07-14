@@ -33,7 +33,7 @@ final class ProductsOrderingMoveService {
 	 * @param int $previous_id ID of the product immediately before the target position, or 0 when moving to the start.
 	 * @param int $product_id  ID of the product being repositioned.
 	 * @param int $next_id     ID of the product immediately after the target position, or 0 when moving to the end.
-	 * @return object{ moved:array<int,int>,reindexed:array<int,int> }
+	 * @return object{ moved:array<int,int>, reindexed:array<int,int> }
 	 */
 	public function move( int $previous_id, int $product_id, int $next_id ): object {
 		$result = array(
@@ -153,7 +153,8 @@ final class ProductsOrderingMoveService {
 	}
 
 	/**
-	 * Fetches the current menu_order for the three anchor products in a single PK-based query.
+	 * Fetches the current menu_order for up to three anchor products in a single PK-based query.
+	 * Returns fewer than three entries when previous_id or next_id is 0 (boundary moves).
 	 *
 	 * @param int $previous_id ID of the product immediately before the target position, or 0 when moving to the start.
 	 * @param int $product_id  ID of the product being repositioned.
@@ -181,8 +182,8 @@ final class ProductsOrderingMoveService {
 	 * Returns IDs of products whose position falls within the move range.
 	 * When a complete reindexed map is available, derives IDs from it to avoid a DB round-trip.
 	 *
-	 * @phpstan-param object{ product_id:int, old_position:int, new_position:int, range_from:int, range_to:int, range_delta:int } $map
-	 * @param object         $map       Move map.
+	 * @phpstan-param object{ range_from:int, range_to:int } $map Map with the move route.
+	 * @param object         $map       Map with the move route.
 	 * @param array<int,int> $reindexed Reindexed positions map, keyed by product ID.
 	 * @return int[]
 	 */
