@@ -112,7 +112,7 @@ final class ProductsOrderingMoveService {
 			'ID'
 		);
 
-		wp_cache_delete_multiple( array_keys( $updated_positions ), 'posts' );
+		wp_cache_delete_multiple( $range_ids, 'posts' );
 		wp_cache_set_posts_last_changed();
 
 		return array_map( 'intval', $updated_positions );
