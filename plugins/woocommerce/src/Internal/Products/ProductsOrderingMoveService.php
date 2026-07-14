@@ -46,7 +46,8 @@ final class ProductsOrderingMoveService {
 		);
 
 		$anchor_positions = $this->compose_anchor_positions( $previous_id, $product_id, $next_id );
-		$has_moved        = array_keys( $anchor_positions ) !== array_values( array_filter( array( $previous_id, $product_id, $next_id ) ) );
+		$has_moved        = array_keys( $anchor_positions ) !== array_values( array_filter( array( $previous_id, $product_id, $next_id ) ) )
+			|| 0 === (int) ( $anchor_positions[ $product_id ] ?? 0 );
 		if ( ! $has_moved ) {
 			return (object) $result;
 		}
