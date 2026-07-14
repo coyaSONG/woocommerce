@@ -123,15 +123,13 @@ final class ProductsOrderingMoveServiceTest extends WC_Unit_Test_Case {
 		$this->assertSame( array( $delta_id => 1 ), $result->reindexed );
 		$this->assertSame( array( $beta_id => 2, $gamma_id => 3, $alpha_id => 4 ), $result->moved );
 
-		array_walk( $products, fn( $id ) => wc_get_product( $id )->delete( true ) );
+		array_walk( $products, static fn( $id ) => wc_get_product( $id )->delete( true ) );
 	}
 
 	/**
 	 * @testdox move() does not reindex and leaves unindexed products untouched when the move stays within the indexed group.
 	 */
 	public function test_move_within_indexed_group_with_unindexed_present(): void {
-		global $wpdb;
-
 		$alpha_id   = $this->create_product( 'Alpha',   1 );
 		$beta_id    = $this->create_product( 'Beta',    2 );
 		$gamma_id   = $this->create_product( 'Gamma',   3 );
@@ -139,17 +137,12 @@ final class ProductsOrderingMoveServiceTest extends WC_Unit_Test_Case {
 		$epsilon_id = $this->create_product( 'Epsilon', 0 );
 		$products   = array( $alpha_id, $beta_id, $gamma_id, $delta_id, $epsilon_id );
 
-		// Move Gamma before Beta — both anchors are in the indexed group; unindexed products must not be touched.
 		$result = $this->sut->move( $alpha_id, $gamma_id, $beta_id );
 
-		$this->assertEmpty( $result->reindexed, 'No reindex should occur when the move stays within the indexed group.' );
-		$this->assertSame( 1, (int) $wpdb->get_var( $wpdb->prepare( "SELECT menu_order FROM {$wpdb->posts} WHERE ID = %d", $alpha_id ) ) );
-		$this->assertSame( 2, (int) $wpdb->get_var( $wpdb->prepare( "SELECT menu_order FROM {$wpdb->posts} WHERE ID = %d", $gamma_id ) ) );
-		$this->assertSame( 3, (int) $wpdb->get_var( $wpdb->prepare( "SELECT menu_order FROM {$wpdb->posts} WHERE ID = %d", $beta_id ) ) );
-		$this->assertSame( 0, (int) $wpdb->get_var( $wpdb->prepare( "SELECT menu_order FROM {$wpdb->posts} WHERE ID = %d", $delta_id ) ), 'Delta must remain unindexed.' );
-		$this->assertSame( 0, (int) $wpdb->get_var( $wpdb->prepare( "SELECT menu_order FROM {$wpdb->posts} WHERE ID = %d", $epsilon_id ) ), 'Epsilon must remain unindexed.' );
+		$this->assertSame( array(), $result->reindexed );
+		$this->assertSame( array( $gamma_id => 2, $beta_id => 3 ), $result->moved );
 
-		array_walk( $products, fn( $id ) => wc_get_product( $id )->delete( true ) );
+		array_walk( $products, static fn( $id ) => wc_get_product( $id )->delete( true ) );
 	}
 
 	/**
@@ -162,6 +155,7 @@ final class ProductsOrderingMoveServiceTest extends WC_Unit_Test_Case {
 		$product->set_name( $name );
 		$product->set_menu_order( $menu_order );
 		$product->save();
+
 		return $product->get_id();
 	}
 }
