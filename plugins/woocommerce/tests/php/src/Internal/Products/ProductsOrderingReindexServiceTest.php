@@ -97,7 +97,7 @@ final class ProductsOrderingReindexServiceTest extends WC_Unit_Test_Case {
 						'menu_order' => 3,
 					),
 				),
-				'expected_order' => array(), // Nothing changes — result must be empty.
+				'expected_order' => array(),
 			),
 			'sparse positions compacted'         => array(
 				'products'       => array(
