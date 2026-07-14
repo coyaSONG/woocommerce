@@ -39,12 +39,16 @@ final class ProductsOrderingMoveServiceTest extends WC_Unit_Test_Case {
 	public function test_move( int $sorting_idx, int $previd_idx, int $nextid_idx, array $expected_orders ): void {
 		global $wpdb;
 
+		$products    = array();
 		$product_ids = array();
 		for ( $i = 1; $i <= 5; ++$i ) {
 			$product = new \WC_Product_Simple();
 			$product->set_menu_order( $i );
 			$product->save();
-			$product_ids[] = $product->get_id();
+
+			$product_id              = $product->get_id();
+			$product_ids[]           = $product_id;
+			$products[ $product_id ] = $product;
 		}
 
 		$result = $this->sut->move(
@@ -54,9 +58,10 @@ final class ProductsOrderingMoveServiceTest extends WC_Unit_Test_Case {
 		);
 
 		$this->assertEmpty( $result->reindexed, 'No reindex should occur when all products are already sequentially indexed.' );
-		foreach ( $product_ids as $idx => $product_id ) {
+		foreach ( $product_ids as $index => $product_id ) {
 			$actual = (int) $wpdb->get_var( $wpdb->prepare( "SELECT menu_order FROM {$wpdb->posts} WHERE ID = %d", $product_id ) );
-			$this->assertSame( $expected_orders[ $idx ], $actual, "Product at index {$idx} has wrong menu_order." );
+			$this->assertSame( $expected_orders[ $index ], $actual, "Product at index {$index} has wrong menu_order." );
+			$products[ $product_id ]->delete( true );
 		}
 	}
 
@@ -88,6 +93,7 @@ final class ProductsOrderingMoveServiceTest extends WC_Unit_Test_Case {
 		$alpha_id = $this->create_product( 'Alpha', 0 );
 		$beta_id  = $this->create_product( 'Beta',  0 );
 		$gamma_id = $this->create_product( 'Gamma', 0 );
+		$products = array( $alpha_id, $beta_id, $gamma_id );
 
 		$result = $this->sut->move( $alpha_id, $gamma_id, $beta_id );
 
@@ -97,6 +103,8 @@ final class ProductsOrderingMoveServiceTest extends WC_Unit_Test_Case {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 		$db_positions = $wpdb->get_results( $wpdb->prepare( "SELECT ID, menu_order FROM {$wpdb->posts} WHERE ID IN (%d, %d, %d) ORDER BY menu_order ASC", $alpha_id, $gamma_id, $beta_id ) );
 		$this->assertEquals( array( $alpha_id => 1, $gamma_id => 2, $beta_id => 3 ), array_column( $db_positions, 'menu_order', 'ID' ) );
+
+		array_walk( $products, fn( $id ) => wc_get_product( $id )->delete( true ) );
 	}
 
 	/**
@@ -110,6 +118,7 @@ final class ProductsOrderingMoveServiceTest extends WC_Unit_Test_Case {
 		$gamma_id = $this->create_product( 'Gamma', 0 );
 		$alpha_id = $this->create_product( 'Alpha', 1 );
 		$beta_id  = $this->create_product( 'Beta',  2 );
+		$products = array( $delta_id, $gamma_id, $alpha_id, $beta_id );
 
 		// Move Beta to sit between Delta and Gamma (both unindexed).
 		// Target new_position resolves to 0 (Gamma's menu_order) → triggers reindex.
@@ -126,6 +135,8 @@ final class ProductsOrderingMoveServiceTest extends WC_Unit_Test_Case {
 		$this->assertGreaterThan( 0, $delta_order, 'All products must receive a positive sequential position.' );
 		$this->assertGreaterThan( $delta_order, $beta_order, 'Beta should sort after Delta.' );
 		$this->assertLessThan( $gamma_order, $beta_order, 'Beta should sort before Gamma.' );
+
+		array_walk( $products, fn( $id ) => wc_get_product( $id )->delete( true ) );
 	}
 
 	/**
@@ -139,6 +150,7 @@ final class ProductsOrderingMoveServiceTest extends WC_Unit_Test_Case {
 		$gamma_id   = $this->create_product( 'Gamma',   3 );
 		$delta_id   = $this->create_product( 'Delta',   0 );
 		$epsilon_id = $this->create_product( 'Epsilon', 0 );
+		$products   = array( $alpha_id, $beta_id, $gamma_id, $delta_id, $epsilon_id );
 
 		// Move Gamma before Beta — both anchors are in the indexed group; unindexed products must not be touched.
 		$result = $this->sut->move( $alpha_id, $gamma_id, $beta_id );
@@ -149,6 +161,8 @@ final class ProductsOrderingMoveServiceTest extends WC_Unit_Test_Case {
 		$this->assertSame( 3, (int) $wpdb->get_var( $wpdb->prepare( "SELECT menu_order FROM {$wpdb->posts} WHERE ID = %d", $beta_id ) ) );
 		$this->assertSame( 0, (int) $wpdb->get_var( $wpdb->prepare( "SELECT menu_order FROM {$wpdb->posts} WHERE ID = %d", $delta_id ) ), 'Delta must remain unindexed.' );
 		$this->assertSame( 0, (int) $wpdb->get_var( $wpdb->prepare( "SELECT menu_order FROM {$wpdb->posts} WHERE ID = %d", $epsilon_id ) ), 'Epsilon must remain unindexed.' );
+
+		array_walk( $products, fn( $id ) => wc_get_product( $id )->delete( true ) );
 	}
 
 	/**
