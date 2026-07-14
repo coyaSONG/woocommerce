@@ -91,18 +91,31 @@ final class ProductsOrderingMoveServiceTest extends WC_Unit_Test_Case {
 		global $wpdb;
 
 		$alpha_id = $this->create_product( 'Alpha', 0 );
-		$beta_id  = $this->create_product( 'Beta',  0 );
+		$beta_id  = $this->create_product( 'Beta', 0 );
 		$gamma_id = $this->create_product( 'Gamma', 0 );
 		$products = array( $alpha_id, $beta_id, $gamma_id );
 
 		$result = $this->sut->move( $alpha_id, $gamma_id, $beta_id );
 
 		$this->assertSame( array( $alpha_id => 1 ), $result->reindexed );
-		$this->assertSame( array( $gamma_id => 2, $beta_id => 3 ), $result->moved );
+		$this->assertSame(
+			array(
+				$gamma_id => 2,
+				$beta_id  => 3,
+			),
+			$result->moved
+		);
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 		$db_positions = $wpdb->get_results( $wpdb->prepare( "SELECT ID, menu_order FROM {$wpdb->posts} WHERE ID IN (%d, %d, %d) ORDER BY menu_order ASC", $alpha_id, $gamma_id, $beta_id ) );
-		$this->assertEquals( array( $alpha_id => 1, $gamma_id => 2, $beta_id => 3 ), array_column( $db_positions, 'menu_order', 'ID' ) );
+		$this->assertEquals(
+			array(
+				$alpha_id => 1,
+				$gamma_id => 2,
+				$beta_id  => 3,
+			),
+			array_column( $db_positions, 'menu_order', 'ID' )
+		);
 
 		array_walk( $products, static fn( $id ) => wc_get_product( $id )->delete( true ) );
 	}
@@ -114,13 +127,20 @@ final class ProductsOrderingMoveServiceTest extends WC_Unit_Test_Case {
 		$delta_id = $this->create_product( 'Delta', 0 );
 		$gamma_id = $this->create_product( 'Gamma', 0 );
 		$alpha_id = $this->create_product( 'Alpha', 1 );
-		$beta_id  = $this->create_product( 'Beta',  2 );
+		$beta_id  = $this->create_product( 'Beta', 2 );
 		$products = array( $delta_id, $gamma_id, $alpha_id, $beta_id );
 
 		$result = $this->sut->move( $delta_id, $beta_id, $gamma_id );
 
 		$this->assertSame( array( $delta_id => 1 ), $result->reindexed );
-		$this->assertSame( array( $beta_id => 2, $gamma_id => 3, $alpha_id => 4 ), $result->moved );
+		$this->assertSame(
+			array(
+				$beta_id  => 2,
+				$gamma_id => 3,
+				$alpha_id => 4,
+			),
+			$result->moved
+		);
 
 		array_walk( $products, static fn( $id ) => wc_get_product( $id )->delete( true ) );
 	}
@@ -130,14 +150,20 @@ final class ProductsOrderingMoveServiceTest extends WC_Unit_Test_Case {
 	 */
 	public function test_move_triggers_reindex_on_position_collision(): void {
 		$delta_id = $this->create_product( 'Delta', 1 );
-		$beta_id  = $this->create_product( 'Beta',  2 );
+		$beta_id  = $this->create_product( 'Beta', 2 );
 		$gamma_id = $this->create_product( 'Gamma', 2 );
 		$products = array( $delta_id, $beta_id, $gamma_id );
 
 		$result = $this->sut->move( $delta_id, $gamma_id, $beta_id );
 
 		$this->assertSame( array( $delta_id => 1 ), $result->reindexed );
-		$this->assertSame( array( $gamma_id => 2, $beta_id => 3 ), $result->moved );
+		$this->assertSame(
+			array(
+				$gamma_id => 2,
+				$beta_id  => 3,
+			),
+			$result->moved
+		);
 
 		array_walk( $products, static fn( $id ) => wc_get_product( $id )->delete( true ) );
 	}
@@ -147,13 +173,20 @@ final class ProductsOrderingMoveServiceTest extends WC_Unit_Test_Case {
 	 */
 	public function test_move_skips_apply_when_in_place_after_reindex(): void {
 		$gamma_id = $this->create_product( 'Gamma', 0 );
-		$beta_id  = $this->create_product( 'Beta',  0 );
+		$beta_id  = $this->create_product( 'Beta', 0 );
 		$alpha_id = $this->create_product( 'Alpha', 0 );
 		$products = array( $gamma_id, $beta_id, $alpha_id );
 
 		$result = $this->sut->move( $alpha_id, $beta_id, $gamma_id );
 
-		$this->assertSame( array( $alpha_id => 1, $beta_id => 2, $gamma_id => 3 ), $result->reindexed );
+		$this->assertSame(
+			array(
+				$alpha_id => 1,
+				$beta_id  => 2,
+				$gamma_id => 3,
+			),
+			$result->reindexed
+		);
 		$this->assertSame( array(), $result->moved );
 
 		array_walk( $products, static fn( $id ) => wc_get_product( $id )->delete( true ) );
@@ -163,17 +196,23 @@ final class ProductsOrderingMoveServiceTest extends WC_Unit_Test_Case {
 	 * @testdox move() does not reindex and leaves unindexed products untouched when the move stays within the indexed group.
 	 */
 	public function test_move_within_indexed_group_with_unindexed_present(): void {
-		$alpha_id   = $this->create_product( 'Alpha',   1 );
-		$beta_id    = $this->create_product( 'Beta',    2 );
-		$gamma_id   = $this->create_product( 'Gamma',   3 );
-		$delta_id   = $this->create_product( 'Delta',   0 );
+		$alpha_id   = $this->create_product( 'Alpha', 1 );
+		$beta_id    = $this->create_product( 'Beta', 2 );
+		$gamma_id   = $this->create_product( 'Gamma', 3 );
+		$delta_id   = $this->create_product( 'Delta', 0 );
 		$epsilon_id = $this->create_product( 'Epsilon', 0 );
 		$products   = array( $alpha_id, $beta_id, $gamma_id, $delta_id, $epsilon_id );
 
 		$result = $this->sut->move( $alpha_id, $gamma_id, $beta_id );
 
 		$this->assertSame( array(), $result->reindexed );
-		$this->assertSame( array( $gamma_id => 2, $beta_id => 3 ), $result->moved );
+		$this->assertSame(
+			array(
+				$gamma_id => 2,
+				$beta_id  => 3,
+			),
+			$result->moved
+		);
 
 		array_walk( $products, static fn( $id ) => wc_get_product( $id )->delete( true ) );
 	}
