@@ -61,39 +61,75 @@ final class ProductsOrderingReindexServiceTest extends WC_Unit_Test_Case {
 	 */
 	public function reindex_products_data_provider(): array {
 		return array(
-			'empty catalog'                       => array(
+			'empty catalog'                      => array(
 				'products'       => array(),
 				'expected_order' => array(),
 			),
-			'unindexed products sorted by title'  => array(
+			'unindexed products sorted by title' => array(
 				'products'       => array(
-					array( 'name' => 'Gamma', 'menu_order' => 0 ),
-					array( 'name' => 'Alpha', 'menu_order' => 0 ),
-					array( 'name' => 'Beta',  'menu_order' => 0 ),
+					array(
+						'name'       => 'Gamma',
+						'menu_order' => 0,
+					),
+					array(
+						'name'       => 'Alpha',
+						'menu_order' => 0,
+					),
+					array(
+						'name'       => 'Beta',
+						'menu_order' => 0,
+					),
 				),
 				'expected_order' => array( 'Alpha', 'Beta', 'Gamma' ),
 			),
-			'already sequentially indexed'        => array(
+			'already sequentially indexed'       => array(
 				'products'       => array(
-					array( 'name' => 'First',  'menu_order' => 1 ),
-					array( 'name' => 'Second', 'menu_order' => 2 ),
-					array( 'name' => 'Third',  'menu_order' => 3 ),
+					array(
+						'name'       => 'First',
+						'menu_order' => 1,
+					),
+					array(
+						'name'       => 'Second',
+						'menu_order' => 2,
+					),
+					array(
+						'name'       => 'Third',
+						'menu_order' => 3,
+					),
 				),
 				'expected_order' => array( 'First', 'Second', 'Third' ),
 			),
-			'sparse positions compacted'          => array(
+			'sparse positions compacted'         => array(
 				'products'       => array(
-					array( 'name' => 'First',  'menu_order' => 1 ),
-					array( 'name' => 'Second', 'menu_order' => 5 ),
-					array( 'name' => 'Third',  'menu_order' => 10 ),
+					array(
+						'name'       => 'First',
+						'menu_order' => 1,
+					),
+					array(
+						'name'       => 'Second',
+						'menu_order' => 5,
+					),
+					array(
+						'name'       => 'Third',
+						'menu_order' => 10,
+					),
 				),
 				'expected_order' => array( 'First', 'Second', 'Third' ),
 			),
-			'collisions resolved by title'        => array(
+			'collisions resolved by title'       => array(
 				'products'       => array(
-					array( 'name' => 'Beta',  'menu_order' => 1 ),
-					array( 'name' => 'Alpha', 'menu_order' => 1 ),
-					array( 'name' => 'Gamma', 'menu_order' => 2 ),
+					array(
+						'name'       => 'Beta',
+						'menu_order' => 1,
+					),
+					array(
+						'name'       => 'Alpha',
+						'menu_order' => 1,
+					),
+					array(
+						'name'       => 'Gamma',
+						'menu_order' => 2,
+					),
 				),
 				'expected_order' => array( 'Alpha', 'Beta', 'Gamma' ),
 			),

@@ -18,7 +18,7 @@ final class ProductsOrderingMoveService {
 	 * Initialize the service with dependencies.
 	 *
 	 * @internal
-	 * @param ProductsOrderingReindexService $reindex_service
+	 * @param ProductsOrderingReindexService $reindex_service Reindex service.
 	 */
 	public function init( ProductsOrderingReindexService $reindex_service ): void {
 		$this->reindex_service = $reindex_service;
@@ -36,7 +36,10 @@ final class ProductsOrderingMoveService {
 	 * @return object{ moved:array<int,int>,reindexed:array<int,int> }
 	 */
 	public function move( int $previous_id, int $product_id, int $next_id ): object {
-		$result = array( 'moved' => array(), 'reindexed' => array() );
+		$result = array(
+			'moved'     => array(),
+			'reindexed' => array(),
+		);
 
 		$anchor_positions = $this->compose_anchor_positions( $previous_id, $product_id, $next_id );
 		$has_moved        = array_keys( $anchor_positions ) !== array_values( array_filter( array( $previous_id, $product_id, $next_id ) ) );
@@ -70,7 +73,8 @@ final class ProductsOrderingMoveService {
 	/**
 	 * Applies a bulk range shift and a targeted position update to the database, then returns the updated positions of all affected products.
 	 *
-	 * @param object{ product_id:int, old_position:int, new_position:int, range_from:int, range_to:int, range_delta:int } $map Map with the move route.
+	 * @phpstan-param object{ product_id:int, old_position:int, new_position:int, range_from:int, range_to:int, range_delta:int } $map Map with the move route.
+	 * @param object $map Map with the move route.
 	 * @return array<int,int>
 	 */
 	private function apply( object $map ): array {
