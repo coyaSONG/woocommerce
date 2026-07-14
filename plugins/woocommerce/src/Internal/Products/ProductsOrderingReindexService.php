@@ -10,6 +10,7 @@ final class ProductsOrderingReindexService {
 	 * Designed for an HVM with 500K+ products catalog operating in a clustered environment. To satisfy this setup:
 	 * - The batch size is set to 250. Increasing this value may negatively impact catalog browsing performance.
 	 * - Cache invalidation targets the posts cache only, since menu_order lives in wp_posts and is not stored in meta or term caches.
+	 * - Resources allocation for 500K products catalog: product-position map - 20 MB RAM, 2000 SQLs for full reindexing ± 2 seconds.
 	 *
 	 * @since 11.1.0
 	 *
