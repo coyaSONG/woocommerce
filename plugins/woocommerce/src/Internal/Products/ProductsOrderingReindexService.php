@@ -2,11 +2,16 @@
 
 namespace Automattic\WooCommerce\Internal\Products;
 
+/**
+ * Assigns sequential menu_order values to all products, enabling deterministic drag-and-drop ordering.
+ */
 final class ProductsOrderingReindexService {
 	/**
 	 * Designed for an HVM with 500K+ products catalog operating in a clustered environment. To satisfy this setup:
 	 * - The batch size is set to 250. Increasing this value may negatively impact catalog browsing performance.
 	 * - Cache invalidation targets the posts cache only, since menu_order lives in wp_posts and is not stored in meta or term caches.
+	 *
+	 * @since 11.1.0
 	 *
 	 * @param int $batch_size Number of products included in each batch for re-indexing.
 	 * @return array<int,int>

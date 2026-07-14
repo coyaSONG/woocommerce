@@ -2,10 +2,28 @@
 
 namespace Automattic\WooCommerce\Internal\Products;
 
+/**
+ * Repositions a single product within the catalog's menu_order sequence.
+ */
 final class ProductsOrderingMoveService {
+
+	/**
+	 * @var ProductsOrderingReindexService
+	 */
+	private ProductsOrderingReindexService $reindex_service;
+
+	/**
+	 * @param ProductsOrderingReindexService $reindex_service
+	 */
+	public function init( ProductsOrderingReindexService $reindex_service ): void {
+		$this->reindex_service = $reindex_service;
+	}
+
 	/**
 	 * Moves a product to the position between $previous_id and $next_id, triggering a full reindex first if positions are
 	 * uninitialized or colliding. Indexed positions start at 1; menu_order = 0 is the sentinel for an unindexed product.
+	 *
+	 * @since 11.1.0
 	 *
 	 * @param int $previous_id ID of the product immediately before the target position, or 0 when moving to the start.
 	 * @param int $product_id  ID of the product being repositioned.
@@ -25,7 +43,7 @@ final class ProductsOrderingMoveService {
 		$needs_reindexing   = $move_specification->old_position === $move_specification->new_position || 0 === $move_specification->new_position;
 		if ( $needs_reindexing ) {
 			// When product has been moved into un-indexed group or encounter the position conflict, re-indexing is required.
-			$result['reindexed'] = wc_get_container()->get( ProductsOrderingReindexService::class )->reindex_products();
+			$result['reindexed'] = $this->reindex_service->reindex_products();
 
 			$anchor_positions    = $this->fetch_anchor_position( $previous_id, $product_id, $next_id );
 			$move_specification  = $this->compose_move_specification( $previous_id, $product_id, $next_id, $anchor_positions );
@@ -36,7 +54,7 @@ final class ProductsOrderingMoveService {
 		}
 
 		// Deduct the moved related modification from re-indexing for deterministic change detection in outside workflow.
-		$result['moved'] = $this->do_move( $move_specification);
+		$result['moved'] = $this->do_move( $move_specification );
 		foreach ( $result['moved'] as $id => $position ) {
 			unset( $result['reindexed'][ $id ] );
 		}
@@ -107,7 +125,7 @@ final class ProductsOrderingMoveService {
 	 *
 	 * @return object{ product_id:int, old_position:int, new_position:int, range_from:int, range_to:int, range_delta:int }
 	 */
-	private function compose_move_specification(int $previous_id, int $product_id, int $next_id, array $anchor_positions ): object {
+	private function compose_move_specification( int $previous_id, int $product_id, int $next_id, array $anchor_positions ): object {
 		$previous_position = (int) ( $anchor_positions[ $previous_id ] ?? 0 );
 		$product_position  = (int) ( $anchor_positions[ $product_id ] ?? 0 );
 		$next_position     = (int) ( $anchor_positions[ $next_id ] ?? 0 );
