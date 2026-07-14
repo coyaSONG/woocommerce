@@ -104,7 +104,7 @@ final class ProductsOrderingMoveServiceTest extends WC_Unit_Test_Case {
 		$db_positions = $wpdb->get_results( $wpdb->prepare( "SELECT ID, menu_order FROM {$wpdb->posts} WHERE ID IN (%d, %d, %d) ORDER BY menu_order ASC", $alpha_id, $gamma_id, $beta_id ) );
 		$this->assertEquals( array( $alpha_id => 1, $gamma_id => 2, $beta_id => 3 ), array_column( $db_positions, 'menu_order', 'ID' ) );
 
-		array_walk( $products, fn( $id ) => wc_get_product( $id )->delete( true ) );
+		array_walk( $products, static fn( $id ) => wc_get_product( $id )->delete( true ) );
 	}
 
 	/**
@@ -120,10 +120,6 @@ final class ProductsOrderingMoveServiceTest extends WC_Unit_Test_Case {
 		$beta_id  = $this->create_product( 'Beta',  2 );
 		$products = array( $delta_id, $gamma_id, $alpha_id, $beta_id );
 
-		// Move Beta to sit between Delta and Gamma (both unindexed).
-		// Target new_position resolves to 0 (Gamma's menu_order) → triggers reindex.
-		// After reindex (menu_order ASC, title ASC): Delta=1, Gamma=2, Alpha=3, Beta=4.
-		// After move: Beta lands between Delta(1) and Gamma(3) → Delta=1, Beta=2, Gamma=3, Alpha=4.
 		$result = $this->sut->move( $delta_id, $beta_id, $gamma_id );
 
 		$this->assertNotEmpty( $result->reindexed, 'Reindex should fire when the target position is adjacent to menu_order = 0.' );
