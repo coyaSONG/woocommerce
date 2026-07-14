@@ -2,7 +2,7 @@
 
 namespace Automattic\WooCommerce\Internal\Products;
 
-final class ProductsOrderingIndexService {
+final class ProductsOrderingReindexService {
 	/**
 	 * Designed for an HVM with 500K+ products catalog operating in a clustered environment. To satisfy this setup:
 	 * - The batch size is set to 250. Increasing this value may negatively impact catalog browsing performance.
