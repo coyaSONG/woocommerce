@@ -97,9 +97,9 @@ final class ProductsOrderingMoveService {
 
 		// Shift positions in bulk and followup with targeted update for the re-positioned product; update by PK is nearly instant.
 		$wpdb->query(
-		// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+			// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 			$wpdb->prepare(
-				"UPDATE {$wpdb->posts} SET menu_order = menu_order + %d WHERE ID IN ( {$range_placeholders} )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				"UPDATE {$wpdb->posts} SET menu_order = menu_order + %d WHERE ID IN ( {$range_placeholders} )",
 				$map->range_delta,
 				...$range_ids
 			)
