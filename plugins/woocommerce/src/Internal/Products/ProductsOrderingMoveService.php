@@ -117,7 +117,7 @@ final class ProductsOrderingMoveService {
 		wp_cache_delete_multiple( array_keys( $updated_positions ), 'posts' );
 		wp_cache_set_posts_last_changed();
 
-		return $updated_positions;
+		return array_map( 'intval', $updated_positions );
 	}
 
 	/**
@@ -131,9 +131,9 @@ final class ProductsOrderingMoveService {
 	 * @return object{ product_id:int, old_position:int, new_position:int, range_from:int, range_to:int, range_delta:int }
 	 */
 	private function compose_move_map( int $previous_id, int $product_id, int $next_id, array $anchor_positions ): object {
-		$previous_position = $anchor_positions[ $previous_id ] ?? 0;
-		$product_position  = $anchor_positions[ $product_id ] ?? 0;
-		$next_position     = $anchor_positions[ $next_id ] ?? 0;
+		$previous_position = (int) ( $anchor_positions[ $previous_id ] ?? 0 );
+		$product_position  = (int) ( $anchor_positions[ $product_id ] ?? 0 );
+		$next_position     = (int) ( $anchor_positions[ $next_id ] ?? 0 );
 
 		if ( $previous_position > $product_position ) {
 			// Moving forward: products between current and new position shift down.

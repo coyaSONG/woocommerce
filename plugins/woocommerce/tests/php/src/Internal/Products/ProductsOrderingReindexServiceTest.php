@@ -15,7 +15,7 @@ final class ProductsOrderingReindexServiceTest extends WC_Unit_Test_Case {
 	 *
 	 * @var ProductsOrderingReindexService
 	 */
-	private $sut;
+	private ProductsOrderingReindexService $sut;
 
 	/**
 	 * Set up test fixtures.
