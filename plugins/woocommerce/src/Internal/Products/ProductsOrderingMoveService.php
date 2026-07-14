@@ -8,11 +8,16 @@ namespace Automattic\WooCommerce\Internal\Products;
 final class ProductsOrderingMoveService {
 
 	/**
+	 * Reindex service.
+	 *
 	 * @var ProductsOrderingReindexService
 	 */
 	private ProductsOrderingReindexService $reindex_service;
 
 	/**
+	 * Initialize the service with dependencies.
+	 *
+	 * @internal
 	 * @param ProductsOrderingReindexService $reindex_service
 	 */
 	public function init( ProductsOrderingReindexService $reindex_service ): void {
@@ -33,28 +38,28 @@ final class ProductsOrderingMoveService {
 	public function move( int $previous_id, int $product_id, int $next_id ): object {
 		$result = array( 'moved' => array(), 'reindexed' => array() );
 
-		$anchor_positions = $this->fetch_anchor_position( $previous_id, $product_id, $next_id );
+		$anchor_positions = $this->compose_anchor_positions( $previous_id, $product_id, $next_id );
 		$has_moved        = array_keys( $anchor_positions ) !== array_values( array_filter( array( $previous_id, $product_id, $next_id ) ) );
 		if ( ! $has_moved ) {
 			return (object) $result;
 		}
 
-		$move_specification = $this->compose_move_specification( $previous_id, $product_id, $next_id, $anchor_positions );
-		$needs_reindexing   = $move_specification->old_position === $move_specification->new_position || 0 === $move_specification->new_position;
+		$map              = $this->compose_move_map( $previous_id, $product_id, $next_id, $anchor_positions );
+		$needs_reindexing = $map->old_position === $map->new_position || 0 === $map->new_position;
 		if ( $needs_reindexing ) {
 			// When product has been moved into un-indexed group or encounter the position conflict, re-indexing is required.
 			$result['reindexed'] = $this->reindex_service->reindex_products();
 
-			$anchor_positions    = $this->fetch_anchor_position( $previous_id, $product_id, $next_id );
-			$move_specification  = $this->compose_move_specification( $previous_id, $product_id, $next_id, $anchor_positions );
-			$has_moved           = array_keys( $anchor_positions ) !== array_values( array_filter( array( $previous_id, $product_id, $next_id ) ) );
+			$anchor_positions = $this->compose_anchor_positions( $previous_id, $product_id, $next_id );
+			$map              = $this->compose_move_map( $previous_id, $product_id, $next_id, $anchor_positions );
+			$has_moved        = array_keys( $anchor_positions ) !== array_values( array_filter( array( $previous_id, $product_id, $next_id ) ) );
 			if ( ! $has_moved ) {
 				return (object) $result;
 			}
 		}
 
 		// Deduct the moved related modification from re-indexing for deterministic change detection in outside workflow.
-		$result['moved'] = $this->do_move( $move_specification );
+		$result['moved'] = $this->apply( $map );
 		foreach ( $result['moved'] as $id => $position ) {
 			unset( $result['reindexed'][ $id ] );
 		}
@@ -65,10 +70,10 @@ final class ProductsOrderingMoveService {
 	/**
 	 * Applies a bulk range shift and a targeted position update to the database, then returns the updated positions of all affected products.
 	 *
-	 * @param object{ product_id:int, old_position:int, new_position:int, range_from:int, range_to:int, range_delta:int } $move_specification Specification object.
+	 * @param object{ product_id:int, old_position:int, new_position:int, range_from:int, range_to:int, range_delta:int } $map Map with the move route.
 	 * @return array<int,int>
 	 */
-	private function do_move( object $move_specification ): array {
+	private function apply( object $map ): array {
 		global $wpdb;
 
 		// Performance note: pre-fetch range IDs — no index on menu_order, but re-injecting PKs keeps all follow-up queries instant.
@@ -76,14 +81,14 @@ final class ProductsOrderingMoveService {
 			$wpdb->get_results(
 				$wpdb->prepare(
 					"SELECT ID, menu_order FROM {$wpdb->posts} WHERE post_type = 'product' AND menu_order BETWEEN %d AND %d",
-					$move_specification->range_from,
-					$move_specification->range_to
+					$map->range_from,
+					$map->range_to
 				)
 			),
 			'menu_order',
 			'ID'
 		);
-		$range_ids          = array_merge( array( $move_specification->product_id ), array_keys( $range_positions ) );
+		$range_ids          = array_merge( array( $map->product_id ), array_keys( $range_positions ) );
 		$range_placeholders = implode( ',', array_fill( 0, count( $range_ids ), '%d' ) );
 
 		// Shift positions in bulk and followup with targeted update for the re-positioned product; update by PK is nearly instant.
@@ -91,11 +96,11 @@ final class ProductsOrderingMoveService {
 		// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 			$wpdb->prepare(
 				"UPDATE {$wpdb->posts} SET menu_order = menu_order + %d WHERE ID IN ( {$range_placeholders} )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-				$move_specification->range_delta,
+				$map->range_delta,
 				...$range_ids
 			)
 		);
-		$wpdb->update( $wpdb->posts, array( 'menu_order' => $move_specification->new_position ), array( 'ID' => $move_specification->product_id ) );
+		$wpdb->update( $wpdb->posts, array( 'menu_order' => $map->new_position ), array( 'ID' => $map->product_id ) );
 
 		// Fetch updated positions for cache invalidation, hooks, and response; fetch by PK is nearly instant.
 		$updated_positions = array_column(
@@ -125,7 +130,7 @@ final class ProductsOrderingMoveService {
 	 *
 	 * @return object{ product_id:int, old_position:int, new_position:int, range_from:int, range_to:int, range_delta:int }
 	 */
-	private function compose_move_specification( int $previous_id, int $product_id, int $next_id, array $anchor_positions ): object {
+	private function compose_move_map( int $previous_id, int $product_id, int $next_id, array $anchor_positions ): object {
 		$previous_position = $anchor_positions[ $previous_id ] ?? 0;
 		$product_position  = $anchor_positions[ $product_id ] ?? 0;
 		$next_position     = $anchor_positions[ $next_id ] ?? 0;
@@ -162,7 +167,7 @@ final class ProductsOrderingMoveService {
 	 * @param int $next_id     ID of the product immediately after the target position, or 0 when moving to the end.
 	 * @return array<int,int>
 	 */
-	private function fetch_anchor_position( int $previous_id, int $product_id, int $next_id ): array {
+	private function compose_anchor_positions( int $previous_id, int $product_id, int $next_id ): array {
 		global $wpdb;
 
 		return array_column(
