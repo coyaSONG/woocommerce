@@ -20,7 +20,7 @@ final class ProductsOrderingMoveService {
 	 * @internal
 	 * @param ProductsOrderingReindexService $reindex_service Reindex service.
 	 */
-	final public function init( ProductsOrderingReindexService $reindex_service ): void {
+	final public function init( ProductsOrderingReindexService $reindex_service ): void { // phpcs:ignore Generic.CodeAnalysis.UnnecessaryFinalModifier.Found
 		$this->reindex_service = $reindex_service;
 	}
 
