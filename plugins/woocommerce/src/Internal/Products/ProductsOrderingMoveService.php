@@ -76,7 +76,7 @@ final class ProductsOrderingMoveService {
 	}
 
 	/**
-	 * Applies a bulk range shift and a targeted position update to the database, then returns the updated positions of all affected products.
+	 * Applies the move to the database and returns updated positions of all affected products.
 	 *
 	 * @phpstan-param object{ product_id:int, old_position:int, new_position:int, range_from:int, range_to:int, range_delta:int } $map Map with the move route.
 	 * @param object         $map       Map with the move route.
@@ -158,8 +158,7 @@ final class ProductsOrderingMoveService {
 	}
 
 	/**
-	 * Fetches the current menu_order for up to three anchor products in a single PK-based query.
-	 * Returns fewer than three entries when previous_id or next_id is 0 (boundary moves).
+	 * Fetches the current menu_order for the anchor products.
 	 *
 	 * @param int $previous_id ID of the product immediately before the target position, or 0 when moving to the start.
 	 * @param int $product_id  ID of the product being repositioned.
@@ -185,7 +184,6 @@ final class ProductsOrderingMoveService {
 
 	/**
 	 * Returns IDs of products whose position falls within the move range.
-	 * When a complete reindexed map is available, derives IDs from it to avoid a DB round-trip.
 	 *
 	 * @phpstan-param object{ range_from:int, range_to:int } $map Map with the move route.
 	 * @param object         $map       Map with the move route.
