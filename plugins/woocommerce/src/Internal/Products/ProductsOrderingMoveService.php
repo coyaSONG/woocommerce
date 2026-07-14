@@ -45,16 +45,17 @@ final class ProductsOrderingMoveService {
 			'reindexed' => array(),
 		);
 
+		// Has moved when DB position order differs from the requested order; no-op when those are matching.
 		$anchor_positions = $this->compose_anchor_positions( $previous_id, $product_id, $next_id );
 		$has_moved        = array_keys( $anchor_positions ) !== array_values( array_filter( array( $previous_id, $product_id, $next_id ) ) );
 		if ( ! $has_moved ) {
 			return (object) $result;
 		}
 
+		// Re-indexing is required when: a position collision is detected or moving between groups one of which is unindexed.
 		$map              = $this->compose_move_map( $previous_id, $product_id, $next_id, $anchor_positions );
 		$needs_reindexing = $map->old_position === $map->new_position || ! $map->new_position || ! $map->old_position;
 		if ( $needs_reindexing ) {
-			// Re-indexing is required when: a position collision is detected or moving between groups one of which is unindexed.
 			$result['reindexed'] = $this->reindex_service->reindex_products();
 
 			$anchor_positions = $this->compose_anchor_positions( $previous_id, $product_id, $next_id );
@@ -88,7 +89,7 @@ final class ProductsOrderingMoveService {
 		$range_ids          = array_merge( array( $map->product_id ), $this->compose_range_ids( $map, $reindexed ) );
 		$range_placeholders = implode( ', ', array_fill( 0, count( $range_ids ), '%d' ) );
 
-		// Shift positions in bulk and followup with targeted update for the re-positioned product; update by PK is nearly instant.
+		// Shift the affected range (including the moved product) then pin it to the exact target position; update by PK is nearly instant.
 		$wpdb->query(
 			// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 			$wpdb->prepare(
