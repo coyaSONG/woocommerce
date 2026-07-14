@@ -99,7 +99,7 @@ final class ProductsOrderingMoveService {
 		$wpdb->query(
 			// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 			$wpdb->prepare(
-				"UPDATE {$wpdb->posts} SET menu_order = menu_order + %d WHERE ID IN ( {$range_placeholders} )",
+				"UPDATE {$wpdb->posts} SET menu_order = menu_order + %d WHERE ID IN ( {$range_placeholders} )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				$map->range_delta,
 				...$range_ids
 			)
@@ -110,7 +110,7 @@ final class ProductsOrderingMoveService {
 		$updated_positions = array_column(
 			$wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT ID, menu_order FROM {$wpdb->posts} WHERE ID IN ( {$range_placeholders} ) ORDER BY menu_order ASC, post_title ASC", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+					"SELECT ID, menu_order FROM {$wpdb->posts} WHERE ID IN ( {$range_placeholders} ) ORDER BY menu_order ASC, post_title ASC", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					$range_ids
 				)
 			),
